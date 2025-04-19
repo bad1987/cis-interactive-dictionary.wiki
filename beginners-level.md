@@ -669,3 +669,644 @@ At this point, students should have a functional app with two tabs. The "Search"
 *   Tap "Speak Word" to hear the word pronounced using TTS.
 
 The "Saved" tab is just a placeholder. Phase 2 will focus on adding the save functionality and displaying saved words.
+
+
+
+***
+
+Step-by-step implementation guide for **Phase 2**, focusing on adding the in-memory save/unsave functionality and displaying the saved words list using React Context.
+
+---
+
+**Phase 2 Implementation: Saving Words (In-Memory) & Saved List**
+
+**Pre-requisite:** Ensure Phase 1 is completed and working.
+
+**Step 2.1: Create the Saved Words Context**
+
+*   Create a new folder named `context` in the root of your project (alongside `app`, `assets`, etc.).
+*   Inside the `context` folder, create a new file named `SavedWordsContext.tsx`.
+*   Add the following code to define the context, provider, and hook:
+
+    ```typescript
+    // context/SavedWordsContext.tsx
+    import React, { createContext, useState, useContext, ReactNode } from 'react';
+    import { SavedWordType } from '@/types'; // Adjust path if needed ('../types')
+
+    // 1. Define the shape of the context data
+    interface SavedWordsContextType {
+      savedWords: SavedWordType[];
+      addWord: (word: SavedWordType) => void;
+      removeWord: (wordText: string) => void;
+      isWordSaved: (wordText: string) => boolean;
+    }
+
+    // 2. Create the context with default values matching the interface
+    // These defaults are placeholders and won't be used directly if the Provider wraps the app
+    const SavedWordsContext = createContext<SavedWordsContextType>({
+      savedWords: [],
+      addWord: () => console.warn('addWord function not ready'),
+      removeWord: () => console.warn('removeWord function not ready'),
+      isWordSaved: () => false,
+    });
+
+    // 3. Create a custom hook for easy consumption
+    export const useSavedWords = () => useContext(SavedWordsContext);
+
+    // 4. Create the Provider component
+    export const SavedWordsProvider = ({ children }: { children: ReactNode }) => {
+      // State to hold the saved words (in-memory for now)
+      const [savedWords, setSavedWords] = useState<SavedWordType[]>([]);
+
+      // Function to add a word (if not already saved)
+      const addWord = (wordToAdd: SavedWordType) => {
+        // Check for duplicates (case-insensitive)
+        const alreadyExists = savedWords.some(
+          word => word.word.toLowerCase() === wordToAdd.word.toLowerCase()
+        );
+        if (!alreadyExists) {
+          setSavedWords(prevWords => [...prevWords, wordToAdd]);
+          console.log(`Saved: ${wordToAdd.word}`); // For debugging
+        } else {
+           console.log(`${wordToAdd.word} already saved.`); // For debugging
+        }
+      };
+
+      // Function to remove a word by its text (case-insensitive)
+      const removeWord = (wordTextToRemove: string) => {
+        setSavedWords(prevWords =>
+          prevWords.filter(
+            word => word.word.toLowerCase() !== wordTextToRemove.toLowerCase()
+          )
+        );
+         console.log(`Removed: ${wordTextToRemove}`); // For debugging
+      };
+
+      // Function to check if a word is saved (case-insensitive)
+      const isWordSaved = (wordTextToCheck: string): boolean => {
+        return savedWords.some(
+          word => word.word.toLowerCase() === wordTextToCheck.toLowerCase()
+        );
+      };
+
+      // The value provided by the context
+      const contextValue: SavedWordsContextType = {
+        savedWords,
+        addWord,
+        removeWord,
+        isWordSaved,
+      };
+
+      // Phase 3 will add useEffects here for AsyncStorage
+
+      return (
+        <SavedWordsContext.Provider value={contextValue}>
+          {children}
+        </SavedWordsContext.Provider>
+      );
+    };
+    ```
+
+**Step 2.2: Apply the Context Provider**
+
+*   Modify the Tab Layout file (`app/(tabs)/_layout.tsx`) to wrap the `<Tabs>` component with the `SavedWordsProvider`.
+
+    ```typescript
+    // app/(tabs)/_layout.tsx
+    import { Tabs } from 'expo-router';
+    import React from 'react';
+    import { SavedWordsProvider } from '@/context/SavedWordsContext'; // Adjust path ('../../context/SavedWordsContext')
+
+    export default function TabLayout() {
+      return (
+        // Wrap Tabs with the Provider
+        <SavedWordsProvider>
+          <Tabs
+            screenOptions={{
+              headerShown: false,
+              tabBarActiveTintColor: 'blue',
+              tabBarInactiveTintColor: 'gray',
+            }}>
+            <Tabs.Screen
+              name="index"
+              options={{ title: 'Search' }}
+            />
+            <Tabs.Screen
+              name="saved"
+              options={{ title: 'Saved' }}
+            />
+          </Tabs>
+        </SavedWordsProvider>
+      );
+    }
+    ```
+
+**Step 2.3: Use Context in Search Screen (`app/(tabs)/index.tsx`)**
+
+*   Import the `useSavedWords` hook.
+*   Get the context values (`addWord`, `removeWord`, `isWordSaved`).
+*   Implement the `handleSaveToggle` function.
+*   Add the Save/Unsave button to the UI.
+
+    ```typescript
+    // app/(tabs)/index.tsx
+    import React, { useState } from 'react';
+    import {
+      View, TextInput, Button, Text, ActivityIndicator, StyleSheet, ScrollView,
+      Keyboard, TouchableWithoutFeedback
+    } from 'react-native';
+    import * as Speech from 'expo-speech';
+    import { DictionaryEntry, WordDataType } from '@/types'; // Adjust path if needed
+    import { useSavedWords } from '@/context/SavedWordsContext'; // Import the hook
+
+    export default function SearchScreen() {
+      const [searchTerm, setSearchTerm] = useState<string>('');
+      const [wordData, setWordData] = useState<WordDataType>(null);
+      const [isLoading, setIsLoading] = useState<boolean>(false);
+      const [error, setError] = useState<string | null>(null);
+
+      // Get values from context
+      const { addWord, removeWord, isWordSaved } = useSavedWords();
+
+      const searchWord = async () => { /* ... (from Phase 1) ... */ };
+      const speakWord = () => { /* ... (from Phase 1) ... */ };
+      const dismissKeyboard = () => { Keyboard.dismiss(); };
+
+      // --- NEW: Determine if the current word is saved ---
+      const isSaved = wordData ? isWordSaved(wordData.word) : false;
+
+      // --- NEW: Handler for the Save/Unsave button ---
+      const handleSaveToggle = () => {
+        if (!wordData) {
+          console.warn("Cannot save/unsave without word data.");
+          return;
+        }
+
+        if (isSaved) {
+          removeWord(wordData.word);
+        } else {
+          addWord(wordData); // Pass the whole wordData object
+        }
+      };
+
+      return (
+        <TouchableWithoutFeedback onPress={dismissKeyboard}>
+          <View style={styles.container}>
+            {/* ... Search Input and Button ... */}
+            <Text style={styles.title}>Dictionary Search</Text>
+            <View style={styles.searchSection}>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter a word"
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                autoCapitalize="none"
+                onSubmitEditing={searchWord}
+              />
+              <Button title="Search" onPress={searchWord} disabled={isLoading} />
+            </View>
+
+            <ScrollView contentContainerStyle={styles.resultsScrollContainer}>
+              {isLoading && <ActivityIndicator size="large" style={styles.indicator} />}
+              {error && <Text style={styles.errorText}>{error}</Text>}
+
+              {wordData && !isLoading && !error && (
+                <View style={styles.resultsContainer}>
+                  {/* ... Word, Phonetic, Speak Button ... */}
+                   <Text style={styles.word}>{wordData.word}</Text>
+                   {wordData.phonetic && <Text style={styles.phonetic}>{wordData.phonetic}</Text>}
+                   <Button title="Speak Word" onPress={speakWord} />
+
+                  {/* --- NEW: Save/Unsave Button --- */}
+                  <View style={styles.buttonSpacing}>
+                    <Button
+                      title={isSaved ? "Unsave Word" : "Save Word"}
+                      onPress={handleSaveToggle}
+                      color={isSaved ? "red" : "green"} // Optional styling
+                    />
+                  </View>
+                  {/* --- End of Save/Unsave Button --- */}
+
+
+                  {/* ... Meaning and Definition Display ... */}
+                  {wordData.meanings?.[0] && (
+                    <View style={styles.meaningBlock}>
+                      {/* ... partOfSpeech, definition, example ... */}
+                       <Text style={styles.partOfSpeech}>{wordData.meanings[0].partOfSpeech}</Text>
+                       {wordData.meanings[0].definitions?.[0] && (
+                         <View>
+                           <Text style={styles.definition}>
+                             1. {wordData.meanings[0].definitions[0].definition}
+                           </Text>
+                           {wordData.meanings[0].definitions[0].example && (
+                             <Text style={styles.example}>
+                               Example: "{wordData.meanings[0].definitions[0].example}"
+                             </Text>
+                           )}
+                         </View>
+                       )}
+                    </View>
+                  )}
+                </View>
+              )}
+            </ScrollView>
+          </View>
+        </TouchableWithoutFeedback>
+      );
+    }
+
+    // Add/update styles
+    const styles = StyleSheet.create({
+      // ... (previous styles) ...
+      buttonSpacing: {
+        marginTop: 10,
+        marginBottom: 15,
+      },
+      resultsContainer: {
+         marginTop: 20,
+      },
+      word: { fontSize: 28, fontWeight: 'bold', marginBottom: 5 },
+      phonetic: { fontSize: 18, fontStyle: 'italic', color: 'grey', marginBottom: 15 },
+      meaningBlock: { marginTop: 15, marginBottom: 10, borderTopWidth: 1, borderTopColor: '#eee', paddingTop: 10 },
+      partOfSpeech: { fontSize: 20, fontWeight: 'bold', marginBottom: 5, color: '#333' },
+      definition: { fontSize: 16, marginLeft: 10, marginBottom: 5, lineHeight: 22 },
+      example: { fontSize: 15, marginLeft: 20, fontStyle: 'italic', color: 'darkgrey', marginBottom: 10 },
+    });
+    ```
+
+**Step 2.4: Implement Saved Screen (`app/(tabs)/saved.tsx`)**
+
+*   Replace the placeholder content with the actual implementation using `FlatList` and the context.
+
+    ```typescript
+    // app/(tabs)/saved.tsx
+    import React from 'react';
+    import { View, Text, StyleSheet, FlatList, Button, Alert } from 'react-native';
+    import { useSavedWords } from '@/context/SavedWordsContext'; // Adjust path ('../../context/SavedWordsContext')
+    import { SavedWordType } from '@/types'; // Adjust path ('../../types')
+
+    export default function SavedScreen() {
+      // Get saved words and remove function from context
+      const { savedWords, removeWord } = useSavedWords();
+
+      // Function to handle removal confirmation
+      const handleRemovePress = (wordText: string) => {
+        Alert.alert(
+          "Remove Word",
+          `Are you sure you want to remove "${wordText}"?`,
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Remove", style: "destructive", onPress: () => removeWord(wordText) }
+          ]
+        );
+      };
+
+      // How to render each item in the list
+      const renderItem = ({ item }: { item: SavedWordType }) => (
+        <View style={styles.savedItem}>
+          <Text style={styles.savedWordText}>{item.word}</Text>
+          <Button
+            title="Remove"
+            onPress={() => handleRemovePress(item.word)}
+            color="red"
+          />
+        </View>
+      );
+
+      return (
+        <View style={styles.container}>
+          <Text style={styles.title}>Saved Words</Text>
+
+          {savedWords.length === 0 ? (
+            <Text style={styles.emptyText}>You haven't saved any words yet.</Text>
+          ) : (
+            <FlatList
+              data={savedWords}
+              renderItem={renderItem}
+              keyExtractor={(item) => item.word} // Use the word itself as the key
+              style={styles.list}
+            />
+          )}
+        </View>
+      );
+    }
+
+    const styles = StyleSheet.create({
+      container: {
+        flex: 1,
+        padding: 20,
+        paddingTop: 60,
+      },
+      title: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        marginBottom: 20,
+        textAlign: 'center',
+      },
+      emptyText: {
+        textAlign: 'center',
+        marginTop: 50,
+        fontSize: 16,
+        color: 'grey',
+      },
+      list: {
+        flex: 1, // Make FlatList take available space
+      },
+      savedItem: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 15,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+      },
+      savedWordText: {
+        fontSize: 18,
+      },
+    });
+    ```
+
+---
+
+**End of Phase 2**
+
+After completing this phase, students should be able to:
+
+*   Search for a word and see its basic definition/phonetic.
+*   Tap "Save Word" to add it to an in-memory list. The button should change to "Unsave Word".
+*   Tap "Unsave Word" to remove it from the list.
+*   Navigate to the "Saved" tab.
+*   See a list of all the words they have saved during the current app session.
+*   Tap "Remove" next to a word on the Saved screen (with confirmation) to remove it from the list (this change will also reflect back on the Search screen if the same word is displayed there).
+
+The next logical step (Phase 3) would be to make the `savedWords` list persist using `AsyncStorage`.
+
+
+
+***
+
+Step-by-step implementation guide for **Phase 3**, which adds persistence to the saved words list using `AsyncStorage`.
+
+---
+
+**Phase 3 Implementation: Persistence with AsyncStorage**
+
+**Pre-requisites:** Ensure Phase 1 and Phase 2 are completed and working correctly. The app should currently save words in memory, and the list should reset when the app closes.
+
+**Step 3.1: Install AsyncStorage Package**
+
+*   In your terminal, make sure you are in the project directory (`simple-dictionary-ts`).
+*   Run the installation command:
+    ```bash
+    npx expo install @react-native-async-storage/async-storage
+    ```
+
+**Step 3.2: Modify the Saved Words Context (`context/SavedWordsContext.tsx`)**
+
+*   Open the `context/SavedWordsContext.tsx` file.
+*   Import `useEffect` from `react` and `AsyncStorage` from the installed package.
+*   Add an `isLoading` state to manage the initial loading process.
+*   Implement two `useEffect` hooks: one to load data when the provider mounts, and another to save data whenever the `savedWords` state changes.
+
+```typescript
+// context/SavedWordsContext.tsx
+import React, {
+  createContext,
+  useState,
+  useContext,
+  ReactNode,
+  useEffect // Import useEffect
+} from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage'; // Import AsyncStorage
+import { SavedWordType } from '@/types'; // Adjust path if needed
+
+// --- ContextType definition remains the same ---
+interface SavedWordsContextType {
+  savedWords: SavedWordType[];
+  addWord: (word: SavedWordType) => void;
+  removeWord: (wordText: string) => void;
+  isWordSaved: (wordText: string) => boolean;
+  isLoading: boolean; // Add isLoading to the context type
+}
+
+// --- Context creation with default values (add isLoading) ---
+const SavedWordsContext = createContext<SavedWordsContextType>({
+  savedWords: [],
+  addWord: () => console.warn('addWord function not ready'),
+  removeWord: () => console.warn('removeWord function not ready'),
+  isWordSaved: () => false,
+  isLoading: true, // Default isLoading to true
+});
+
+export const useSavedWords = () => useContext(SavedWordsContext);
+
+// --- Provider Component Modifications ---
+export const SavedWordsProvider = ({ children }: { children: ReactNode }) => {
+  const [savedWords, setSavedWords] = useState<SavedWordType[]>([]);
+  // --- NEW: Add isLoading state ---
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const STORAGE_KEY = 'savedWords'; // Define a key for storage
+
+  // --- NEW: useEffect to LOAD saved words on mount ---
+  useEffect(() => {
+    const loadSavedWords = async () => {
+      try {
+        const savedWordsJson = await AsyncStorage.getItem(STORAGE_KEY);
+        if (savedWordsJson !== null) {
+          const loadedWords: SavedWordType[] = JSON.parse(savedWordsJson);
+          setSavedWords(loadedWords);
+          console.log('Loaded saved words:', loadedWords.length);
+        } else {
+          console.log('No saved words found in storage.');
+        }
+      } catch (error) {
+        console.error('Failed to load saved words from storage:', error);
+        // Optionally clear storage if parsing fails? Or just start fresh.
+        setSavedWords([]);
+      } finally {
+        setIsLoading(false); // Loading finished, whether successful or not
+      }
+    };
+
+    loadSavedWords();
+  }, []); // Empty dependency array means this runs only once on mount
+
+  // --- NEW: useEffect to SAVE saved words when they change ---
+  useEffect(() => {
+    // Don't save during the initial loading phase
+    if (!isLoading) {
+      const saveWords = async () => {
+        try {
+          const savedWordsJson = JSON.stringify(savedWords);
+          await AsyncStorage.setItem(STORAGE_KEY, savedWordsJson);
+          console.log('Saved words to storage:', savedWords.length);
+        } catch (error) {
+          console.error('Failed to save words to storage:', error);
+        }
+      };
+      saveWords();
+    }
+  }, [savedWords, isLoading]); // Run this effect when savedWords or isLoading changes
+
+  // --- addWord, removeWord, isWordSaved functions remain the same ---
+  const addWord = (wordToAdd: SavedWordType) => {
+    const alreadyExists = savedWords.some(
+      word => word.word.toLowerCase() === wordToAdd.word.toLowerCase()
+    );
+    if (!alreadyExists) {
+      setSavedWords(prevWords => [...prevWords, wordToAdd]);
+      // Saving will happen automatically via the useEffect hook
+    } else {
+       console.log(`${wordToAdd.word} already saved.`);
+    }
+  };
+
+  const removeWord = (wordTextToRemove: string) => {
+    setSavedWords(prevWords =>
+      prevWords.filter(
+        word => word.word.toLowerCase() !== wordTextToRemove.toLowerCase()
+      )
+    );
+    // Saving will happen automatically via the useEffect hook
+  };
+
+  const isWordSaved = (wordTextToCheck: string): boolean => {
+    return savedWords.some(
+      word => word.word.toLowerCase() === wordTextToCheck.toLowerCase()
+    );
+  };
+
+  // --- Update the context value to include isLoading ---
+  const contextValue: SavedWordsContextType = {
+    savedWords,
+    addWord,
+    removeWord,
+    isWordSaved,
+    isLoading, // Provide isLoading state
+  };
+
+  return (
+    <SavedWordsContext.Provider value={contextValue}>
+      {children}
+    </SavedWordsContext.Provider>
+  );
+};
+```
+
+**Step 3.3: (Optional) Handle Loading State in UI**
+
+*   While the saved words are loading initially, you might want to show a loading indicator or prevent interaction on the "Saved" screen.
+*   Modify `app/(tabs)/saved.tsx` to use the `isLoading` state from the context:
+
+    ```typescript
+    // app/(tabs)/saved.tsx
+    import React from 'react';
+    import { View, Text, StyleSheet, FlatList, Button, Alert, ActivityIndicator } from 'react-native'; // Add ActivityIndicator
+    import { useSavedWords } from '@/context/SavedWordsContext';
+    import { SavedWordType } from '@/types';
+
+    export default function SavedScreen() {
+      // Get isLoading state along with others
+      const { savedWords, removeWord, isLoading } = useSavedWords();
+
+      const handleRemovePress = (wordText: string) => { /* ... (same as before) ... */ };
+      const renderItem = ({ item }: { item: SavedWordType }) => ( /* ... (same as before) ... */
+         <View style={styles.savedItem}>
+           <Text style={styles.savedWordText}>{item.word}</Text>
+           <Button
+             title="Remove"
+             onPress={() => handleRemovePress(item.word)}
+             color="red"
+           />
+         </View>
+      );
+
+      // --- NEW: Handle Loading State ---
+      if (isLoading) {
+        return (
+          <View style={[styles.container, styles.centerContent]}>
+            <ActivityIndicator size="large" />
+            <Text>Loading saved words...</Text>
+          </View>
+        );
+      }
+      // --- End of Loading State Handling ---
+
+      return (
+        <View style={styles.container}>
+          <Text style={styles.title}>Saved Words</Text>
+
+          {savedWords.length === 0 ? (
+            <Text style={styles.emptyText}>You haven't saved any words yet.</Text>
+          ) : (
+            <FlatList
+              data={savedWords}
+              renderItem={renderItem}
+              keyExtractor={(item) => item.word}
+              style={styles.list}
+            />
+          )}
+        </View>
+      );
+    }
+
+    const styles = StyleSheet.create({
+      container: {
+        flex: 1,
+        padding: 20,
+        paddingTop: 60,
+      },
+      // --- NEW: Style for centering loading indicator ---
+      centerContent: {
+        justifyContent: 'center',
+        alignItems: 'center',
+      },
+      title: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        marginBottom: 20,
+        textAlign: 'center',
+      },
+      emptyText: {
+        textAlign: 'center',
+        marginTop: 50,
+        fontSize: 16,
+        color: 'grey',
+      },
+      list: {
+        flex: 1,
+      },
+      savedItem: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 15,
+        borderBottomWidth: 1,
+        borderBottomColor: '#eee',
+      },
+      savedWordText: {
+        fontSize: 18,
+      },
+    });
+    ```
+
+**Step 3.4: Test Persistence**
+
+1.  Run the app: `npx expo start`
+2.  Go to the "Search" tab and search for a word (e.g., "hello").
+3.  Save the word.
+4.  Search for another word (e.g., "world").
+5.  Save the second word.
+6.  Go to the "Saved" tab. You should see "hello" and "world".
+7.  **Close the app completely** (swipe it away from recent apps, or stop the process in the terminal and restart).
+8.  **Re-open the app.**
+9.  Go directly to the "Saved" tab.
+10. **Verify:** You should see "hello" and "world" listed again (after a brief loading moment if you implemented Step 3.3). They were loaded from `AsyncStorage`.
+11. Try removing a word, closing, and reopening to confirm removal persists.
+
+---
+
+**End of Phase 3**
+
+Now the application saves the user's word list persistently across app sessions using `AsyncStorage`, managed cleanly through the React Context. This completes the core functionality outlined for the beginner version.
