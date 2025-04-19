@@ -243,3 +243,429 @@ export type SavedWordType = DictionaryEntry; // Use the same structure for saved
         *   Stringifies the `savedWords` state.
         *   Writes the JSON string to the 'savedWords' key in `AsyncStorage`.
         *   Includes error handling.
+
+
+***
+Step-by-step implementation guide for **Phase 1** based on the corrected plan. This will get your students a functional search screen that displays basic word information and speaks the word.
+
+---
+
+**Phase 1 Implementation: Basic Search and Display**
+
+**Step 1.1: Project Setup**
+
+*   Open your terminal or command prompt.
+*   Run the command to create a new Expo project using the default TypeScript template:
+    ```bash
+    npx create-expo-app simple-dictionary-ts
+    ```
+*   Navigate into the newly created project directory:
+    ```bash
+    cd simple-dictionary-ts
+    ```
+*   Install the `expo-speech` package:
+    ```bash
+    npx expo install expo-speech
+    ```
+
+**Step 1.2: File Structure & Navigation Setup**
+
+*   Expo Router uses a file-based system. Ensure your `app` directory looks like this (Expo might create some of this automatically):
+    ```
+    simple-dictionary-ts/
+    ├── app/
+    │   ├── (tabs)/
+    │   │   ├── _layout.tsx   # Configures the tab navigator
+    │   │   ├── index.tsx     # Search Screen (Screen 1)
+    │   │   └── saved.tsx     # Saved Words Screen (Screen 2 - Placeholder for now)
+    │   ├── _layout.tsx       # Root layout (usually exists)
+    │   └── +not-found.tsx    # Optional: Not found screen
+    ├── assets/
+    ├── components/
+    └── ... (other project files)
+    ```
+*   **Configure the Tab Layout (`app/(tabs)/_layout.tsx`):**
+    Replace the contents of `app/(tabs)/_layout.tsx` with the following code. This sets up two tabs: "Search" and "Saved".
+
+    ```typescript
+    // app/(tabs)/_layout.tsx
+    import { Tabs } from 'expo-router';
+    import React from 'react';
+
+    // If you want icons later, you'd import them here
+    // import { Ionicons } from '@expo/vector-icons'; // Example
+
+    export default function TabLayout() {
+      return (
+        <Tabs
+          screenOptions={{
+            headerShown: false, // Hide the header for simplicity
+            tabBarActiveTintColor: 'blue', // Simple styling
+            tabBarInactiveTintColor: 'gray',
+          }}>
+          <Tabs.Screen
+            name="index" // This matches the filename index.tsx
+            options={{
+              title: 'Search',
+              // Example of adding an icon later:
+              // tabBarIcon: ({ color, size }) => <Ionicons name="search" size={size} color={color} />,
+            }}
+          />
+          <Tabs.Screen
+            name="saved" // This matches the filename saved.tsx
+            options={{
+              title: 'Saved',
+               // Example of adding an icon later:
+              // tabBarIcon: ({ color, size }) => <Ionicons name="bookmark" size={size} color={color} />,
+            }}
+          />
+        </Tabs>
+      );
+    }
+    ```
+*   **Create Placeholder Saved Screen (`app/(tabs)/saved.tsx`):**
+    Create this file with basic placeholder content for now. We'll implement it in Phase 2.
+
+    ```typescript
+    // app/(tabs)/saved.tsx
+    import React from 'react';
+    import { View, Text, StyleSheet } from 'react-native';
+
+    export default function SavedScreen() {
+      return (
+        <View style={styles.container}>
+          <Text style={styles.title}>Saved Words</Text>
+          <Text>Saved words will appear here.</Text>
+        </View>
+      );
+    }
+
+    const styles = StyleSheet.create({
+      container: {
+        flex: 1,
+        padding: 20,
+        paddingTop: 60, // Add padding for status bar area
+        alignItems: 'center',
+      },
+      title: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        marginBottom: 20,
+      },
+    });
+    ```
+
+**Step 1.3: Define Types**
+
+*   Create a new file named `types.ts` in the root of your project (or inside a `src` folder if you prefer).
+*   Add the following interfaces:
+
+    ```typescript
+    // types.ts
+
+    export interface DictionaryDefinition {
+      definition: string;
+      example?: string;
+    }
+
+    export interface DictionaryMeaning {
+      partOfSpeech: string;
+      definitions: DictionaryDefinition[];
+    }
+
+    export interface DictionaryEntry {
+      word: string;
+      phonetic?: string;
+      meanings: DictionaryMeaning[];
+      // phonetics array could be added later if needed
+    }
+
+    // Type for the state holding the single fetched dictionary entry, or null
+    export type WordDataType = DictionaryEntry | null;
+
+    // Type for the saved words array (will be used in Phase 2)
+    export type SavedWordType = DictionaryEntry;
+    ```
+
+**Step 1.4: Search Screen UI & State (`app/(tabs)/index.tsx`)**
+
+*   Open `app/(tabs)/index.tsx`.
+*   Replace its content with the following initial setup, including state variables and basic UI elements:
+
+    ```typescript
+    // app/(tabs)/index.tsx
+    import React, { useState } from 'react';
+    import {
+      View,
+      TextInput,
+      Button,
+      Text,
+      ActivityIndicator,
+      StyleSheet,
+      ScrollView, // Import ScrollView for results
+      Keyboard, // Import Keyboard
+      TouchableWithoutFeedback // Import for dismissing keyboard
+    } from 'react-native';
+    import * as Speech from 'expo-speech';
+    import { DictionaryEntry, WordDataType } from '@/types'; // Adjust path if needed ('../types')
+
+    export default function SearchScreen() {
+      const [searchTerm, setSearchTerm] = useState<string>('');
+      const [wordData, setWordData] = useState<WordDataType>(null);
+      const [isLoading, setIsLoading] = useState<boolean>(false);
+      const [error, setError] = useState<string | null>(null);
+
+      // --- API Call function will go here (Step 1.5) ---
+      const searchWord = async () => {
+         // Implementation in next step
+      };
+
+      // --- Speak function will go here (Step 1.7) ---
+      const speakWord = () => {
+         // Implementation later
+      };
+
+      // Function to dismiss keyboard
+      const dismissKeyboard = () => {
+        Keyboard.dismiss();
+      };
+
+      return (
+        // Wrap with TouchableWithoutFeedback to dismiss keyboard on tap outside
+        <TouchableWithoutFeedback onPress={dismissKeyboard}>
+          <View style={styles.container}>
+            <Text style={styles.title}>Dictionary Search</Text>
+            <View style={styles.searchSection}>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter a word"
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                autoCapitalize="none"
+                onSubmitEditing={searchWord} // Allow searching via keyboard return key
+              />
+              <Button title="Search" onPress={searchWord} disabled={isLoading} />
+            </View>
+
+            {/* Display Area */}
+            <ScrollView contentContainerStyle={styles.resultsScrollContainer}>
+              {isLoading && <ActivityIndicator size="large" style={styles.indicator} />}
+              {error && <Text style={styles.errorText}>{error}</Text>}
+
+              {/* --- Results Display Logic will go here (Step 1.6) --- */}
+
+            </ScrollView>
+          </View>
+        </TouchableWithoutFeedback>
+      );
+    }
+
+    // Basic Styles
+    const styles = StyleSheet.create({
+      container: {
+        flex: 1,
+        padding: 20,
+        paddingTop: 60, // Adjust for status bar
+      },
+      title: {
+        fontSize: 24,
+        fontWeight: 'bold',
+        marginBottom: 20,
+        textAlign: 'center',
+      },
+      searchSection: {
+        flexDirection: 'row',
+        marginBottom: 20,
+        alignItems: 'center',
+      },
+      input: {
+        flex: 1,
+        borderWidth: 1,
+        borderColor: 'gray',
+        padding: 10,
+        marginRight: 10,
+        borderRadius: 5,
+      },
+      resultsScrollContainer: {
+        flexGrow: 1, // Allows ScrollView to take height
+      },
+      indicator: {
+        marginTop: 50,
+      },
+      errorText: {
+        color: 'red',
+        marginTop: 10,
+        textAlign: 'center',
+      },
+      // Styles for results (will be used in Step 1.6)
+      resultsContainer: {
+         marginTop: 20,
+      },
+      word: {
+        fontSize: 28,
+        fontWeight: 'bold',
+        marginBottom: 5,
+      },
+      phonetic: {
+        fontSize: 18,
+        fontStyle: 'italic',
+        color: 'grey',
+        marginBottom: 15,
+      },
+      meaningBlock: {
+        marginTop: 15,
+        marginBottom: 10,
+        borderTopWidth: 1,
+        borderTopColor: '#eee',
+        paddingTop: 10,
+      },
+      partOfSpeech: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        marginBottom: 5,
+        color: '#333',
+      },
+      definition: {
+        fontSize: 16,
+        marginLeft: 10,
+        marginBottom: 5,
+        lineHeight: 22,
+      },
+      example: {
+        fontSize: 15,
+        marginLeft: 20,
+        fontStyle: 'italic',
+        color: 'darkgrey',
+        marginBottom: 10,
+      },
+    });
+    ```
+
+**Step 1.5: Implement API Call (`app/(tabs)/index.tsx`)**
+
+*   Add the `searchWord` function inside the `SearchScreen` component:
+
+    ```typescript
+    // Inside SearchScreen component:
+
+    const searchWord = async () => {
+      if (!searchTerm.trim()) {
+        setError("Please enter a word."); // Basic validation
+        return;
+      }
+      dismissKeyboard(); // Dismiss keyboard on search
+      setIsLoading(true);
+      setError(null);
+      setWordData(null);
+
+      try {
+        const response = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${searchTerm.trim()}`);
+
+        if (!response.ok) {
+          if (response.status === 404) {
+            throw new Error(`No definitions found for "${searchTerm.trim()}"`);
+          }
+          throw new Error('Failed to fetch definition. Status: ' + response.status);
+        }
+
+        const dataArray: DictionaryEntry[] = await response.json();
+
+        if (dataArray && dataArray.length > 0) {
+          setWordData(dataArray[0]); // Set state with the first entry
+        } else {
+          throw new Error(`No definitions found for "${searchTerm.trim()}"`);
+        }
+
+      } catch (err) {
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError('An unknown error occurred');
+        }
+        setWordData(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    ```
+
+**Step 1.6: Implement Display Logic (`app/(tabs)/index.tsx`)**
+
+*   Inside the `return` statement of `SearchScreen`, replace the comment `{/* --- Results Display Logic will go here (Step 1.6) --- */}` with the actual rendering logic:
+
+    ```typescript
+    // Inside the return statement, within the <ScrollView>:
+
+    {/* --- Results Display Logic --- */}
+    {wordData && !isLoading && !error && (
+      <View style={styles.resultsContainer}>
+        {/* Word */}
+        <Text style={styles.word}>{wordData.word}</Text>
+
+        {/* Phonetic (Optional) */}
+        {wordData.phonetic && (
+          <Text style={styles.phonetic}>{wordData.phonetic}</Text>
+        )}
+
+        {/* Speak Button (Added in next step) */}
+        <Button title="Speak Word" onPress={speakWord} />
+
+        {/* Display First Meaning */}
+        {wordData.meanings?.[0] && (
+          <View style={styles.meaningBlock}>
+            <Text style={styles.partOfSpeech}>
+              {wordData.meanings[0].partOfSpeech}
+            </Text>
+
+            {/* Display First Definition of First Meaning */}
+            {wordData.meanings[0].definitions?.[0] && (
+              <View>
+                <Text style={styles.definition}>
+                  1. {wordData.meanings[0].definitions[0].definition}
+                </Text>
+                {/* Display Example (Optional) */}
+                {wordData.meanings[0].definitions[0].example && (
+                  <Text style={styles.example}>
+                    Example: "{wordData.meanings[0].definitions[0].example}"
+                  </Text>
+                )}
+              </View>
+            )}
+          </View>
+        )}
+        {/* Save Button will be added in Phase 2 */}
+      </View>
+    )}
+    {/* --- End of Results Display Logic --- */}
+    ```
+
+**Step 1.7: Implement Pronunciation (`app/(tabs)/index.tsx`)**
+
+*   Add the `speakWord` function inside the `SearchScreen` component:
+
+    ```typescript
+    // Inside SearchScreen component:
+
+    const speakWord = () => {
+      if (wordData?.word) {
+        Speech.speak(wordData.word);
+      } else {
+        console.log("No word data to speak"); // Or show an alert
+      }
+    };
+    ```
+*   Ensure the "Speak Word" button added in the previous step is present within the `wordData && ...` block.
+
+---
+
+**End of Phase 1**
+
+At this point, students should have a functional app with two tabs. The "Search" tab allows them to:
+
+*   Enter a word.
+*   Tap "Search" to fetch data.
+*   See loading and error states.
+*   View the word, phonetic (if available), the first part of speech, and its first definition/example.
+*   Tap "Speak Word" to hear the word pronounced using TTS.
+
+The "Saved" tab is just a placeholder. Phase 2 will focus on adding the save functionality and displaying saved words.
